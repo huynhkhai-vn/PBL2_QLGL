@@ -12,6 +12,7 @@
 #include <QFrame>
 #include <QGroupBox>
 #include <QHeaderView>
+#include <QIntValidator>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLineF>
@@ -37,7 +38,7 @@
 #include <string>
 #include <vector>
 
-    namespace {
+namespace {
     const QColor backgroundColor("#0f172a");
     const QColor panelColor("#19243a");
     const QColor roadColor("#4b5b74");
@@ -74,10 +75,14 @@
     struct ManagementPage {
         QTableWidget* table = nullptr;
         std::vector<QLineEdit*> fields;
+        QPushButton* addButton = nullptr;
+        QPushButton* editButton = nullptr;
+        QLabel* modeLabel = nullptr;
         FormAction action = FormAction::Add;
-    };
+        int editingId = -1;
+};
 
-    class MapWidget final : public QWidget {
+class MapWidget final : public QWidget {
     public:
         explicit MapWidget(const MapView& mapView, QWidget* parent = nullptr)
             : QWidget(parent), mapView(mapView) {
@@ -287,9 +292,9 @@
         }
 
         const MapView& mapView;
-        int routeIntersections[ROUTE_SERVICE_MAX_ROUTE_INTERSECTIONS]{};
+        int routeIntersections[ROUTE_MANAGER_MAX_ROUTE_INTERSECTIONS]{};
         int routeIntersectionCount = 0;
-        int routeRoads[ROUTE_SERVICE_MAX_ROUTE_ROADS]{};
+        int routeRoads[ROUTE_MANAGER_MAX_ROUTE_ROADS]{};
         int routeRoadCount = 0;
         int firstLegEdgeCount = 0;
         int taxiId = -1;
@@ -301,9 +306,9 @@
         double animationProgress = 0.0;
         bool taxiVisible = false;
         bool dragging = false;
-    };
+};
 
-    class ManagementDialog final : public QDialog {
+class ManagementDialog final : public QDialog {
     public:
         explicit ManagementDialog(RouteManager& routeManager, QWidget* parent = nullptr)
             : QDialog(parent), routeManager(routeManager) {
@@ -349,7 +354,11 @@
                 : QStringList{"ID duong", "ID dau", "ID cuoi", "Thoi gian", "Khoang cach"};
             for (const QString& label : labels) {
                 auto* field = new QLineEdit(editorPanel);
-                if (label != "Ten") {
+                if (label == "ID giao lo" || label == "ID duong" ||
+                    label == "ID dau" || label == "ID cuoi") {
+                    field->setValidator(new QIntValidator(
+                        1, std::numeric_limits<int>::max(), field));
+                } else if (label != "Ten") {
                     field->setValidator(new QDoubleValidator(field));
                 }
                 page.fields.push_back(field);
@@ -361,13 +370,19 @@
             auto* editButton = new QPushButton("Cap nhat", editorPanel);
             auto* saveButton = new QPushButton("Luu thay doi", editorPanel);
             auto* deleteButton = new QPushButton("Xoa", editorPanel);
+            auto* modeLabel = new QLabel("Che do: Them moi", editorPanel);
             deleteButton->setObjectName("dangerButton");
+            page.addButton = addButton;
+            page.editButton = editButton;
+            page.modeLabel = modeLabel;
+            editorLayout->addWidget(modeLabel);
             editorLayout->addWidget(addButton);
             editorLayout->addWidget(editButton);
             editorLayout->addWidget(saveButton);
             editorLayout->addWidget(deleteButton);
             editorLayout->addStretch();
             layout->addWidget(editorPanel, 2);
+            setAction(type, FormAction::Add);
 
             connect(table, &QTableWidget::itemSelectionChanged, this, [this, type]() {
                 loadSelected(type);
@@ -397,12 +412,25 @@
         }
 
         void setAction(EntityType type, FormAction action) {
-            pageFor(type).action = action;
+            ManagementPage& page = pageFor(type);
+            page.action = action;
+            page.fields[0]->setReadOnly(action == FormAction::Edit);
+            const bool adding = action == FormAction::Add;
+            page.addButton->setObjectName(adding ? "activeModeButton" : "modeButton");
+            page.editButton->setObjectName(adding ? "modeButton" : "activeModeButton");
+            page.modeLabel->setText(adding ? "Che do: Them moi" : "Che do: Cap nhat");
+            page.addButton->style()->unpolish(page.addButton);
+            page.addButton->style()->polish(page.addButton);
+            page.editButton->style()->unpolish(page.editButton);
+            page.editButton->style()->polish(page.editButton);
         }
 
         void clearFields(EntityType type) {
-            for (QLineEdit* field : pageFor(type).fields) field->clear();
-            pageFor(type).table->clearSelection();
+            ManagementPage& page = pageFor(type);
+            for (QLineEdit* field : page.fields) field->clear();
+            page.table->clearSelection();
+            page.editingId = -1;
+            setAction(type, FormAction::Add);
         }
 
         void loadSelected(EntityType type) {
@@ -435,6 +463,9 @@
                 page.fields[4]->setText(number(found->distance));
             }
             page.action = FormAction::Edit;
+            page.editingId = id;
+            page.fields[0]->setReadOnly(true);
+            setAction(type, FormAction::Edit);
         }
 
         void refreshPage(EntityType type) {
@@ -496,7 +527,7 @@
                 const IntersectionView item{id, fields[1]->text().toStdString(), x, y};
                 success = page.action == FormAction::Add
                     ? routeManager.addIntersection(item, error)
-                    : routeManager.updateIntersection(id, item, error);
+                    : routeManager.updateIntersection(page.editingId, item, error);
             } else {
                 int startId = 0;
                 int endId = 0;
@@ -513,7 +544,7 @@
                 const RoadView item{id, startId, endId, time, distance};
                 success = page.action == FormAction::Add
                     ? routeManager.addRoad(item, error)
-                    : routeManager.updateRoad(id, item, error);
+                    : routeManager.updateRoad(page.editingId, item, error);
             }
 
             if (!success) {
@@ -558,9 +589,9 @@
         RouteManager& routeManager;
         ManagementPage intersectionPage;
         ManagementPage roadPage;
-    };
+};
 
-    class MainWindow final : public QMainWindow {
+class MainWindow final : public QMainWindow {
     public:
         explicit MainWindow(RouteManager& routeManager)
             : routeManager(routeManager), mapView(routeManager.getMapView()) {
@@ -624,6 +655,8 @@
                 "QPushButton:hover { background: #475569; }"
                 "QPushButton#primaryButton { background: #2563eb; border-color: #3b82f6; }"
                 "QPushButton#primaryButton:hover { background: #1d4ed8; }"
+                "QPushButton#activeModeButton { background: #16a34a; border-color: #22c55e; }"
+                "QPushButton#activeModeButton:hover { background: #15803d; }"
                 "QPushButton#dangerButton { background: #7f1d1d; border-color: #ef4444; }"
                 "QPushButton#secondaryButton { background: #334155; }"
                 "QTableWidget { gridline-color: #334155; }"

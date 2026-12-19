@@ -8,12 +8,12 @@
 
 using namespace std;
 
-const int ROUTE_SERVICE_MAX_INTERSECTIONS = 100;
-const int ROUTE_SERVICE_MAX_ROADS = 100;
-const int ROUTE_SERVICE_MAX_ROUTE_INTERSECTIONS =
-    ROUTE_SERVICE_MAX_INTERSECTIONS * 2 - 1;
-const int ROUTE_SERVICE_MAX_ROUTE_ROADS =
-    ROUTE_SERVICE_MAX_INTERSECTIONS * 2 - 2;
+const int ROUTE_MANAGER_MAX_INTERSECTIONS = 100;
+const int ROUTE_MANAGER_MAX_ROADS = 100;
+const int ROUTE_MANAGER_MAX_ROUTE_INTERSECTIONS =
+            ROUTE_MANAGER_MAX_INTERSECTIONS * 2 - 1;
+const int ROUTE_MANAGER_MAX_ROUTE_ROADS =
+            ROUTE_MANAGER_MAX_INTERSECTIONS * 2 - 2;
 
 enum class RouteMode {
     Shortest,
@@ -36,8 +36,8 @@ struct RoadView {
 };
 
 struct MapView {
-    IntersectionView intersections[ROUTE_SERVICE_MAX_INTERSECTIONS]{};
-    RoadView roads[ROUTE_SERVICE_MAX_ROADS]{};
+    IntersectionView intersections[ROUTE_MANAGER_MAX_INTERSECTIONS]{};
+    RoadView roads[ROUTE_MANAGER_MAX_ROADS]{};
     int intersectionCount = 0;
     int roadCount = 0;
 };
@@ -45,8 +45,8 @@ struct MapView {
 struct RouteResult {
     bool success = false;
     string error;
-    int intersectionIds[ROUTE_SERVICE_MAX_ROUTE_INTERSECTIONS]{};
-    int roadIds[ROUTE_SERVICE_MAX_ROUTE_ROADS]{};
+    int intersectionIds[ROUTE_MANAGER_MAX_ROUTE_INTERSECTIONS]{};
+    int roadIds[ROUTE_MANAGER_MAX_ROUTE_ROADS]{};
     int intersectionCount = 0;
     int roadCount = 0;
     int firstLegEdgeCount = 0;
@@ -75,6 +75,7 @@ public:
     const string& getLoadError() const;
     const MapView& getMapView() const;
     RouteResult findTaxiRoute(int taxiId, int pickupId, int destinationId, RouteMode mode) const;
+    
     bool addIntersection(const IntersectionView& item, string& error);
     bool updateIntersection(int id, const IntersectionView& item, string& error);
     bool removeIntersection(int id, string& error);
@@ -83,6 +84,10 @@ public:
     bool removeRoad(int id, string& error);
 };
 
+
+
+
+// Cài đặt
 RouteManager::RouteManager(const MapDataAccess& dataAccess)
     : dataAccess(dataAccess), city(), mapView(), loadError(),
       ready(dataAccess.load(city, loadError)) {
@@ -216,10 +221,10 @@ RouteResult RouteManager::findTaxiRoute(
         return result;
     }
 
-    int firstPath[ROUTE_SERVICE_MAX_INTERSECTIONS]{};
-    int firstRoadIds[ROUTE_SERVICE_MAX_INTERSECTIONS]{};
-    int secondPath[ROUTE_SERVICE_MAX_INTERSECTIONS]{};
-    int secondRoadIds[ROUTE_SERVICE_MAX_INTERSECTIONS]{};
+    int firstPath[ROUTE_MANAGER_MAX_INTERSECTIONS]{};
+    int firstRoadIds[ROUTE_MANAGER_MAX_INTERSECTIONS]{};
+    int secondPath[ROUTE_MANAGER_MAX_INTERSECTIONS]{};
+    int secondRoadIds[ROUTE_MANAGER_MAX_INTERSECTIONS]{};
     int firstPathCount = 0;
     int secondPathCount = 0;
     dijkstra algorithm;

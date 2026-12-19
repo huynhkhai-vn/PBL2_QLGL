@@ -38,6 +38,8 @@ MapDataAccess::MapDataAccess(
     : intersectionsFile(move(intersectionsFile)),
       roadsFile(move(roadsFile)) {}
 
+
+      
 bool MapDataAccess::load(map& target, string& error) const {
     error.clear();
     try {

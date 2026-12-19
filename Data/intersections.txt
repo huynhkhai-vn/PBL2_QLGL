@@ -48,3 +48,5 @@
 48|Bai tam Non Nuoc|72|84
 49|Cang Tien Sa|89|28
 50|Bao tang Da Nang|27|54
+51|test|100|100
+52|t|80|80
