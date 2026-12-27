@@ -99,6 +99,9 @@ void MapDataAccess::loadIntersections(map& target) const {
                 yLength != fields[3].size()) {
                 throw invalid_argument("Du lieu so chua ky tu khong hop le.");
             }
+            if (id <= 0) {
+                throw invalid_argument("ID giao lo phai la so nguyen duong.");
+            }
             if (!target.add_i(intersection(id, fields[1], x, y))) {
                 throw runtime_error(intersectionsFile + ":" + to_string(lineNumber) +
                                     ": ID giao lo bi trung, toa do khong hop le "
@@ -163,6 +166,10 @@ void MapDataAccess::loadRoads(map& target) const {
                 endLength != fields[2].size() || timeLength != fields[3].size() ||
                 distanceLength != fields[4].size()) {
                 throw invalid_argument("Du lieu so chua ky tu khong hop le.");
+            }
+            if (id <= 0 || startId <= 0 || endId <= 0) {
+                throw invalid_argument(
+                    "ID duong va ID giao lo dau/cuoi phai la so nguyen duong.");
             }
             if (!target.add_r(road(id, startId, endId, time, distance))) {
                 throw runtime_error(roadsFile + ":" + to_string(lineNumber) +

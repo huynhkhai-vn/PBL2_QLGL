@@ -17,3 +17,10 @@ Giao dien:
 
 Chay tu thu muc goc de chuong trinh doc dung Data/intersections.txt va
 Data/roads.txt. Giao dien Qt khong con phu thuoc Raylib.
+
+Cau truc GUI:
+- GUI/gui_main.cpp: diem vao cua ung dung.
+- GUI/map_widget.h: widget ban do, zoom/pan va mo phong taxi.
+- GUI/management_dialog.h: giao dien them/sua/xoa du lieu.
+- GUI/main_window.h: cua so chinh va cac luong thao tac.
+- GUI/gui_utils.h: mau sac va ham tien ich chung.

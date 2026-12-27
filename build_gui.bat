@@ -26,7 +26,7 @@ for /f "delims=" %%i in ('pkg-config --cflags Qt6Widgets') do set "QT_CFLAGS=%%i
 for /f "delims=" %%i in ('pkg-config --libs Qt6Widgets') do set "QT_LIBS=%%i"
 
 g++ -std=c++17 -Wall -Wextra -Wpedantic -mwindows -Iinclude ^
-    gui_main.cpp -o pbl2_gui.exe %QT_CFLAGS% %QT_LIBS%
+    GUI\gui_main.cpp -o pbl2_gui.exe %QT_CFLAGS% %QT_LIBS%
 if errorlevel 1 (
     echo.
     echo Build failed. Check that Qt 6 Widgets is installed in MSYS2 UCRT64.

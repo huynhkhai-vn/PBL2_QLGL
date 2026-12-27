@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_executable(PBL2_QLGL
-    gui_main.cpp
+    GUI/gui_main.cpp
 )
 
 target_include_directories(PBL2_QLGL PRIVATE
