@@ -18,7 +18,7 @@ class linkedlist {
                 const T& get_data() const;
                 Node* get_next() const;
                 Node* get_prev() const;
-            };
+        };
 
     private:
         Node* head;
@@ -46,6 +46,8 @@ class linkedlist {
 template <typename T>
 linkedlist<T>::Node::Node(const T& value, Node* next_node, Node* prev_node)
     : data(value), next(next_node), prev(prev_node) {}
+
+    
 // Getter
 template <typename T>
 const T& linkedlist<T>::Node::get_data() const {

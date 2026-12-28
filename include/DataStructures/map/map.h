@@ -160,9 +160,8 @@ bool map::add_r(road r) {
     }
 
     roads[num_r] = r;
-    road edge = roads[num_r];
-    graph[start].push(AdjNode(r.getend_id(), edge));
-    graph[end].push(AdjNode(r.getstart_id(), edge));
+    graph[start].push(AdjNode(r.getend_id(), r));
+    graph[end].push(AdjNode(r.getstart_id(), r));
     num_r++;
     return true;
 }

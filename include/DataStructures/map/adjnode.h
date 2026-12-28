@@ -19,6 +19,7 @@ AdjNode::AdjNode() : vertex_id(0), edge() {}
 
 AdjNode::AdjNode(int vertex_id, const road& edge)
     : vertex_id(vertex_id), edge(edge) {}
+    
 AdjNode::~AdjNode() = default;
 
 int AdjNode::get_i() const { return vertex_id; }

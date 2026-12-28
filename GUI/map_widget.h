@@ -5,12 +5,14 @@
 #include "BLL/route_manager.h"
 
 #include <QColor>
+#include <QEvent>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
+#include <QToolTip>
 #include <QWheelEvent>
 #include <QWidget>
 
@@ -47,8 +49,15 @@ class MapWidget final : public QWidget {
 
         void mouseReleaseEvent(QMouseEvent* event) override;
 
+        void leaveEvent(QEvent* event) override;
+
     private:
         QPointF pointFor(int id, const QRectF& mapRect) const;
+
+        static qreal distanceToSegment(
+            const QPointF& point,
+            const QPointF& start,
+            const QPointF& end);
 
         const MapView& mapView;
         int routeIntersections[ROUTE_MANAGER_MAX_ROUTE_INTERSECTIONS]{};
@@ -65,6 +74,8 @@ class MapWidget final : public QWidget {
         double animationProgress = 0.0;
         bool taxiVisible = false;
         bool dragging = false;
+        int hoveredIntersectionId = -1;
+        int hoveredRoadId = -1;
 };
 
 MapWidget::MapWidget(const MapView& mapView, QWidget* parent)
@@ -132,7 +143,13 @@ void MapWidget::paintEvent(QPaintEvent*) {
         }
 
         const QColor color = firstLeg ? blueColor : (secondLeg ? yellowColor : roadColor);
-        QPen pen(color, firstLeg || secondLeg ? 4.0 : 1.6);
+        const bool hovered = road.id == hoveredRoadId;
+        const QColor drawColor = hovered ? QColor("#38bdf8") : color;
+        if (hovered) {
+            painter.setPen(QPen(QColor(56, 189, 248, 70), 8.0));
+            painter.drawLine(start, end);
+        }
+        QPen pen(drawColor, hovered ? 3.5 : (firstLeg || secondLeg ? 4.0 : 1.6));
         painter.setPen(pen);
         painter.drawLine(start, end);
         if (firstLeg || secondLeg) {
@@ -159,6 +176,11 @@ void MapWidget::paintEvent(QPaintEvent*) {
                 node.id == destinationId
             ? 9.0
             : 4.0;
+        if (node.id == hoveredIntersectionId) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(56, 189, 248, 70));
+            painter.drawEllipse(point, radius + 7.0, radius + 7.0);
+        }
         painter.setPen(QPen(Qt::white, 1));
         painter.setBrush(named || node.id == taxiId || node.id == pickupId ||
                                 node.id == destinationId
@@ -234,12 +256,125 @@ void MapWidget::mouseMoveEvent(QMouseEvent* event) {
     if (dragging) {
         pan += event->position() - lastMousePosition;
         lastMousePosition = event->position();
+        hoveredIntersectionId = -1;
+        hoveredRoadId = -1;
+        setToolTip(QString());
+        update();
+        return;
+    }
+
+    const QRectF mapRect = rect().adjusted(12, 12, -12, -12)
+        .adjusted(20, 20, -20, -20);
+    int nextHoveredIntersectionId = -1;
+    qreal nearestIntersectionDistance =
+        std::numeric_limits<qreal>::max();
+
+    for (int nodeIndex = 0; nodeIndex < mapView.intersectionCount; ++nodeIndex) {
+        const IntersectionView& node = mapView.intersections[nodeIndex];
+        const QPointF point = pointFor(node.id, mapRect);
+        const qreal distance = QLineF(point, event->position()).length();
+        if (distance <= 18 && distance < nearestIntersectionDistance) {
+            nearestIntersectionDistance = distance;
+            nextHoveredIntersectionId = node.id;
+        }
+    }
+
+    int nextHoveredRoadId = -1;
+    qreal nearestRoadDistance = std::numeric_limits<qreal>::max();
+    if (nextHoveredIntersectionId == -1) {
+        for (int roadIndex = 0; roadIndex < mapView.roadCount; ++roadIndex) {
+            const RoadView& road = mapView.roads[roadIndex];
+            const QPointF start = pointFor(road.startId, mapRect);
+            const QPointF end = pointFor(road.endId, mapRect);
+            const qreal distance = distanceToSegment(
+                event->position(), start, end);
+            if (distance <= 6 && distance < nearestRoadDistance) {
+                nearestRoadDistance = distance;
+                nextHoveredRoadId = road.id;
+            }
+        }
+    }
+
+    QString tooltipText;
+    if (nextHoveredIntersectionId != -1) {
+        const IntersectionView& node =
+            mapView.intersections[
+                std::find_if(
+                    mapView.intersections,
+                    mapView.intersections + mapView.intersectionCount,
+                    [nextHoveredIntersectionId](const IntersectionView& item) {
+                        return item.id == nextHoveredIntersectionId;
+                    }) - mapView.intersections];
+        tooltipText =
+            "Giao lo #" + QString::number(node.id) +
+            "\nTen: " + qString(node.name) +
+            "\nToa do: (" + QString::number(node.x, 'f', 2) +
+            ", " + QString::number(node.y, 'f', 2) + ")";
+    } else if (nextHoveredRoadId != -1) {
+        const RoadView& road =
+            mapView.roads[
+                std::find_if(
+                    mapView.roads,
+                    mapView.roads + mapView.roadCount,
+                    [nextHoveredRoadId](const RoadView& item) {
+                        return item.id == nextHoveredRoadId;
+                    }) - mapView.roads];
+        tooltipText =
+            "Duong #" + QString::number(road.id) +
+            "\nTu giao lo: " + QString::number(road.startId) +
+            "\nDen giao lo: " + QString::number(road.endId) +
+            "\nThoi gian: " + QString::number(road.time, 'f', 2) +
+            "\nKhoang cach: " + QString::number(road.distance, 'f', 2);
+    }
+    setToolTip(tooltipText);
+    if (tooltipText.isEmpty()) {
+        QToolTip::hideText();
+    } else {
+        QToolTip::showText(
+            event->globalPosition().toPoint(), tooltipText, this);
+    }
+
+    if (hoveredIntersectionId != nextHoveredIntersectionId ||
+        hoveredRoadId != nextHoveredRoadId) {
+        hoveredIntersectionId = nextHoveredIntersectionId;
+        hoveredRoadId = nextHoveredRoadId;
         update();
     }
 }
 
 void MapWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::RightButton) dragging = false;
+}
+
+void MapWidget::leaveEvent(QEvent*) {
+    if (hoveredIntersectionId != -1 || hoveredRoadId != -1) {
+        hoveredIntersectionId = -1;
+        hoveredRoadId = -1;
+        setToolTip(QString());
+        QToolTip::hideText();
+        update();
+    }
+}
+
+qreal MapWidget::distanceToSegment(
+    const QPointF& point,
+    const QPointF& start,
+    const QPointF& end) {
+    const QPointF segment = end - start;
+    const qreal lengthSquared =
+        segment.x() * segment.x() + segment.y() * segment.y();
+    if (lengthSquared == 0) {
+        return QLineF(point, start).length();
+    }
+
+    const qreal projection =
+        ((point.x() - start.x()) * segment.x() +
+         (point.y() - start.y()) * segment.y()) / lengthSquared;
+    const qreal t = std::clamp(projection, 0.0, 1.0);
+    const QPointF closest(
+        start.x() + segment.x() * t,
+        start.y() + segment.y() * t);
+    return QLineF(point, closest).length();
 }
 
 QPointF MapWidget::pointFor(int id, const QRectF& mapRect) const {
